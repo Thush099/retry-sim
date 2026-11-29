@@ -1,0 +1,95 @@
+"""Tests for retry-sim simulator."""
+import pytest
+from retry_sim import RetryPolicy, simulate_retries, analyze_policy
+
+
+class TestRetryPolicy:
+    def test_backoff_exponential(self):
+        p = RetryPolicy(backoff_factor=0.5)
+        assert p.sleep_for_retry(1) == 0.5
+        assert p.sleep_for_retry(2) == 1.0
+        assert p.sleep_for_retry(3) == 2.0
+
+    def test_backoff_zero_factor(self):
+        p = RetryPolicy(backoff_factor=0)
+        assert p.sleep_for_retry(1) == 0
+        assert p.sleep_for_retry(2) == 0
+
+    def test_backoff_large_factor(self):
+        p = RetryPolicy(backoff_factor=2.0)
+        assert p.sleep_for_retry(1) == 2.0
+        assert p.sleep_for_retry(2) == 4.0
+        assert p.sleep_for_retry(3) == 8.0
+
+
+class TestSimulateRetries:
+    def test_immediate_success(self):
+        p = RetryPolicy(max_retries=3)
+        r = simulate_retries(p, failure_sequence=[False])
+        assert r.succeeded
+        assert r.total_attempts == 1
+        assert r.total_wait_seconds == 0
+
+    def test_fail_then_succeed(self):
+        p = RetryPolicy(max_retries=3, backoff_factor=0.5)
+        r = simulate_retries(p, failure_sequence=[True, False])
+        assert r.succeeded
+        assert r.total_attempts == 2
+        assert r.total_wait_seconds == pytest.approx(0.5)
+
+    def test_all_fail(self):
+        p = RetryPolicy(max_retries=3, backoff_factor=0.5)
+        r = simulate_retries(p, failure_sequence=[True, True, True, True, True])
+        assert not r.succeeded
+        assert r.total_attempts == 4  # 1 initial + 3 retries
+        # Backoff: 0.5 + 1.0 + 2.0 = 3.5
+        assert r.total_wait_seconds == pytest.approx(3.5)
+
+    def test_success_first_try_no_backoff(self):
+        p = RetryPolicy(max_retries=5, backoff_factor=1.0)
+        r = simulate_retries(p, failure_sequence=[False, True, True])
+        assert r.succeeded
+        assert r.total_wait_seconds == 0
+
+    def test_zero_max_retries(self):
+        p = RetryPolicy(max_retries=0)
+        r = simulate_retries(p, failure_sequence=[True])
+        assert not r.succeeded
+        assert r.total_attempts == 1
+
+    def test_reproducible_with_seed(self):
+        p = RetryPolicy(max_retries=5)
+        r1 = simulate_retries(p, seed=42, failure_rate=0.5)
+        r2 = simulate_retries(p, seed=42, failure_rate=0.5)
+        assert r1.total_attempts == r2.total_attempts
+        assert r1.succeeded == r2.succeeded
+
+    def test_attempt_log_structure(self):
+        p = RetryPolicy(max_retries=2, backoff_factor=0.5)
+        r = simulate_retries(p, failure_sequence=[True, True, False])
+        assert len(r.attempt_log) == 3
+        assert r.attempt_log[0]["failed"] == True
+        assert r.attempt_log[0]["will_retry"] == True
+        assert r.attempt_log[2]["failed"] == False
+
+
+class TestAnalyzePolicy:
+    def test_analyze_returns_stats(self):
+        p = RetryPolicy(max_retries=3, backoff_factor=0.5)
+        stats = analyze_policy(p, failure_rate=0.5, samples=100, seed=42)
+        assert 0 <= stats["success_rate"] <= 1
+        assert stats["avg_wait_seconds"] >= 0
+        assert stats["p50_wait_seconds"] >= 0
+        assert stats["p95_wait_seconds"] >= stats["p50_wait_seconds"]
+
+    def test_analyze_zero_failure_rate(self):
+        p = RetryPolicy(max_retries=3)
+        stats = analyze_policy(p, failure_rate=0.0, samples=100, seed=42)
+        assert stats["success_rate"] == 1.0
+        assert stats["avg_wait_seconds"] == 0
+
+    def test_analyze_full_failure_rate(self):
+        p = RetryPolicy(max_retries=2, backoff_factor=0.5)
+        stats = analyze_policy(p, failure_rate=1.0, samples=100, seed=42)
+        assert stats["success_rate"] == 0.0
+        assert stats["total_backoff_if_all_fail"] == pytest.approx(0.5 + 1.0)
