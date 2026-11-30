@@ -13,6 +13,12 @@ class RetryPolicy:
     status_forcelist: tuple = (429, 500, 502, 503, 504)
     raise_on_status: bool = True
 
+    def __post_init__(self) -> None:
+        if self.max_retries < 0:
+            raise ValueError(f"max_retries must be >= 0, got {self.max_retries}")
+        if self.backoff_factor < 0:
+            raise ValueError(f"backoff_factor must be >= 0, got {self.backoff_factor}")
+
     def sleep_for_retry(self, retry_number: int) -> float:
         """Return the backoff sleep time in seconds before retry `retry_number` (1-indexed)."""
         return self.backoff_factor * (2 ** (retry_number - 1))
@@ -60,7 +66,18 @@ def simulate_retries(
 
     Returns:
         SimulationResult with attempt log and timing.
+
+    Raises:
+        ValueError: if the failure sequence is empty, the failure rate is outside
+            [0, 1], or max_simulation_steps is below 1.
     """
+    if failure_sequence is not None and len(failure_sequence) == 0:
+        raise ValueError("failure_sequence must contain at least one value")
+    if not 0.0 <= failure_rate <= 1.0:
+        raise ValueError(f"failure_rate must be between 0 and 1, got {failure_rate}")
+    if max_simulation_steps < 1:
+        raise ValueError(f"max_simulation_steps must be >= 1, got {max_simulation_steps}")
+
     rng = random.Random(seed)
     attempts = []
     total_wait = 0.0
@@ -86,8 +103,9 @@ def simulate_retries(
             })
             break
 
-        # Failed — decide whether to retry
-        will_retry = attempt_num <= policy.max_retries
+        # Failed — decide whether to retry. A retry only happens if the policy
+        # allows it AND the safety cap leaves room for another attempt.
+        will_retry = attempt_num <= policy.max_retries and attempt_num < max_simulation_steps
         backoff = policy.sleep_for_retry(attempt_num) if will_retry else 0.0
         attempts.append({
             "attempt": attempt_num,

@@ -93,3 +93,33 @@ class TestAnalyzePolicy:
         stats = analyze_policy(p, failure_rate=1.0, samples=100, seed=42)
         assert stats["success_rate"] == 0.0
         assert stats["total_backoff_if_all_fail"] == pytest.approx(0.5 + 1.0)
+
+
+class TestValidation:
+    def test_negative_max_retries_rejected(self):
+        with pytest.raises(ValueError, match="max_retries"):
+            RetryPolicy(max_retries=-1)
+
+    def test_negative_backoff_factor_rejected(self):
+        with pytest.raises(ValueError, match="backoff_factor"):
+            RetryPolicy(backoff_factor=-0.1)
+
+    def test_empty_failure_sequence_rejected(self):
+        with pytest.raises(ValueError, match="failure_sequence"):
+            simulate_retries(RetryPolicy(), failure_sequence=[])
+
+    @pytest.mark.parametrize("rate", [-0.1, 1.1])
+    def test_failure_rate_out_of_range_rejected(self, rate):
+        with pytest.raises(ValueError, match="failure_rate"):
+            simulate_retries(RetryPolicy(), failure_rate=rate)
+
+    def test_zero_samples_rejected(self):
+        with pytest.raises(ValueError, match="samples"):
+            analyze_policy(RetryPolicy(), samples=0)
+
+    def test_step_cap_does_not_charge_unused_backoff(self):
+        p = RetryPolicy(max_retries=5, backoff_factor=0.5)
+        r = simulate_retries(p, failure_sequence=[True] * 10, max_simulation_steps=2)
+        assert r.total_attempts == 2
+        assert r.attempt_log[-1]["will_retry"] is False
+        assert r.total_wait_seconds == pytest.approx(0.5)

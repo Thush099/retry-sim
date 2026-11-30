@@ -8,6 +8,16 @@ from .simulator import RetryPolicy, simulate_retries
 from .analyzer import analyze_policy
 
 
+def _parse_failure_sequence(raw: str) -> list[bool]:
+    """Parse a "1,0,1" failure pattern into booleans (1 = request fails)."""
+    tokens = [token.strip() for token in raw.split(",")]
+    if not tokens or any(token not in ("0", "1") for token in tokens):
+        raise ValueError(
+            f"--failures expects comma-separated 0/1 values, e.g. '1,1,0' (got {raw!r})"
+        )
+    return [token == "1" for token in tokens]
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="retry-sim",
@@ -40,15 +50,26 @@ def main(argv: list[str] | None = None) -> int:
         parser.print_help()
         return 0
 
-    policy = RetryPolicy(
-        max_retries=args.max_retries,
-        backoff_factor=args.backoff_factor,
-    )
+    if not 0.0 <= args.failure_rate <= 1.0:
+        parser.error(f"--failure-rate must be between 0 and 1 (got {args.failure_rate})")
+    if args.command == "analyze" and args.samples < 1:
+        parser.error(f"--samples must be >= 1 (got {args.samples})")
+
+    try:
+        policy = RetryPolicy(
+            max_retries=args.max_retries,
+            backoff_factor=args.backoff_factor,
+        )
+    except ValueError as exc:
+        parser.error(str(exc))
 
     if args.command == "simulate":
         failure_sequence = None
-        if args.failures:
-            failure_sequence = [bool(int(x.strip())) for x in args.failures.split(",")]
+        if args.failures is not None:
+            try:
+                failure_sequence = _parse_failure_sequence(args.failures)
+            except ValueError as exc:
+                parser.error(str(exc))
 
         result = simulate_retries(
             policy,

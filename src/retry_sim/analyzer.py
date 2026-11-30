@@ -5,7 +5,16 @@ from .simulator import RetryPolicy, simulate_retries
 
 
 def analyze_policy(policy: RetryPolicy, failure_rate: float = 0.5, samples: int = 1000, seed: int = 42) -> dict:
-    """Run many simulations and return aggregate statistics."""
+    """Run many simulations and return aggregate statistics.
+
+    Raises:
+        ValueError: if samples is below 1 or failure_rate is outside [0, 1].
+    """
+    if samples < 1:
+        raise ValueError(f"samples must be >= 1, got {samples}")
+    if not 0.0 <= failure_rate <= 1.0:
+        raise ValueError(f"failure_rate must be between 0 and 1, got {failure_rate}")
+
     total_waits = []
     total_attempts = []
     successes = 0

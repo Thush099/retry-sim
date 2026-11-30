@@ -13,20 +13,36 @@ Compatible with `requests`/`urllib3` retry semantics (`max_retries`, `backoff_fa
 
 ## Install
 
+`retry-sim` is not published on PyPI yet, so `pip install retry-sim` will not work.
+Install it from the repository instead:
+
 ```bash
-pip install retry-sim
+pip install "retry-sim @ git+https://github.com/Thush099/retry-sim.git"
+```
+
+Or work from a clone (this is also the development setup):
+
+```bash
+git clone https://github.com/Thush099/retry-sim.git
+cd retry-sim
+python3 -m venv .venv && source .venv/bin/activate
+pip install -e ".[dev]"
 ```
 
 ## Usage
 
-### Simulate a single request under 50% failure rate
+Invalid arguments (negative `--max-retries`, `--failure-rate` outside 0–1, malformed
+`--failures`, `--samples` below 1) are rejected with a usage error and exit code 2
+instead of crashing.
+
+### Simulate an outage where every attempt fails
 
 ```bash
-retry-sim simulate --max-retries 3 --backoff-factor 0.5 --failure-rate 0.5
+retry-sim simulate --max-retries 3 --backoff-factor 0.5 --failures 1,1,1,1,1
 ```
 
 ```
-FAILED — 4 attempt(s), 3 retr(y/ies), 3.5s total backoff
+GAVE UP — 4 attempt(s), 3 retr(y/ies), 3.5s total backoff
   Attempt 1: FAILED → retry in 0.5s
   Attempt 2: FAILED → retry in 1.0s
   Attempt 3: FAILED → retry in 2.0s
@@ -55,11 +71,11 @@ retry-sim analyze --max-retries 3 --backoff-factor 0.5 --failure-rate 0.3
 ```
 Policy: max_retries=3, backoff_factor=0.5
 Simulated 1000 requests (failure_rate=30%)
-  Success rate:    99.2%
-  Avg attempts:    1.5
-  Avg wait:        0.73s
-  Median wait:     0.50s
-  95th pct wait:   3.50s
+  Success rate:    99.4%
+  Avg attempts:    1.4
+  Avg wait:        0.28s
+  Median wait:     0.00s
+  95th pct wait:   1.50s
   Max wait:        3.50s
   All-fail total:  3.50s
 ```
