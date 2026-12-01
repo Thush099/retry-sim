@@ -3,7 +3,7 @@ name = "retry-sim"
 version = "0.1.0"
 description = "Simulate HTTP retry/backoff policies — see exactly how they behave under failure before you ship them."
 readme = "README.md"
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 license = { text = "MIT" }
 dependencies = []
 keywords = ["retry", "backoff", "http", "requests", "resilience", "simulation"]
