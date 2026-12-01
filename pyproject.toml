@@ -26,4 +26,6 @@ build-backend = "setuptools.build_meta"
 where = ["src"]
 
 [project.optional-dependencies]
-dev = ["pytest>=7.0"]
+# urllib3 is the reference implementation the backoff schedule is pinned
+# against in tests/test_simulator.py; it is not a runtime dependency.
+dev = ["pytest>=7.0", "urllib3>=2.0"]

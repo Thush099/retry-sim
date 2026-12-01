@@ -9,7 +9,11 @@ Tuning retry policies is guesswork: How long will clients wait during an outage?
 - **`simulate`** — runs one simulated request sequence and shows each attempt, backoff, and outcome
 - **`analyze`** — runs 1000+ simulations and reports success rate, average/p50/p95 wait times, and worst-case backoff
 
-Compatible with `requests`/`urllib3` retry semantics (`max_retries`, `backoff_factor`, exponential backoff).
+Compatible with `requests`/`urllib3` retry semantics (`max_retries`, `backoff_factor`, exponential backoff):
+
+like urllib3, nothing is slept before the first retry, then the delay is
+
+`backoff_factor * 2`, `* 4`, `* 8`, … for each further retry.
 
 ## Install
 
@@ -42,8 +46,8 @@ retry-sim simulate --max-retries 3 --backoff-factor 0.5 --failures 1,1,1,1,1
 ```
 
 ```
-GAVE UP — 4 attempt(s), 3 retr(y/ies), 3.5s total backoff
-  Attempt 1: FAILED → retry in 0.5s
+GAVE UP — 4 attempt(s), 3 retr(y/ies), 3.0s total backoff
+  Attempt 1: FAILED → retry in 0.0s
   Attempt 2: FAILED → retry in 1.0s
   Attempt 3: FAILED → retry in 2.0s
   Attempt 4: FAILED → giving up
@@ -56,8 +60,8 @@ retry-sim simulate --failures 1,1,0 --backoff-factor 0.5
 ```
 
 ```
-SUCCESS — 3 attempt(s), 2 retr(y/ies), 1.5s total backoff
-  Attempt 1: FAILED → retry in 0.5s
+SUCCESS — 3 attempt(s), 2 retr(y/ies), 1.0s total backoff
+  Attempt 1: FAILED → retry in 0.0s
   Attempt 2: FAILED → retry in 1.0s
   Attempt 3: OK
 ```
@@ -73,11 +77,11 @@ Policy: max_retries=3, backoff_factor=0.5
 Simulated 1000 requests (failure_rate=30%)
   Success rate:    99.4%
   Avg attempts:    1.4
-  Avg wait:        0.28s
+  Avg wait:        0.12s
   Median wait:     0.00s
-  95th pct wait:   1.50s
-  Max wait:        3.50s
-  All-fail total:  3.50s
+  95th pct wait:   1.00s
+  Max wait:        3.00s
+  All-fail total:  3.00s
 ```
 
 ### JSON output for CI
@@ -95,7 +99,7 @@ policy = RetryPolicy(max_retries=3, backoff_factor=0.5)
 
 # Single simulation
 result = simulate_retries(policy, failure_sequence=[True, True, False])
-print(result.summary())  # "SUCCESS — 3 attempt(s), 2 retr(y/ies), 1.5s total backoff"
+print(result.summary())  # "SUCCESS — 3 attempt(s), 2 retr(y/ies), 1.0s total backoff"
 
 # Statistical analysis
 stats = analyze_policy(policy, failure_rate=0.3, samples=1000)

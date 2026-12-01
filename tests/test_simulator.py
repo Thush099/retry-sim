@@ -6,9 +6,19 @@ from retry_sim import RetryPolicy, simulate_retries, analyze_policy
 class TestRetryPolicy:
     def test_backoff_exponential(self):
         p = RetryPolicy(backoff_factor=0.5)
-        assert p.sleep_for_retry(1) == 0.5
+        assert p.sleep_for_retry(1) == 0.0  # urllib3 does not sleep before retry 1
         assert p.sleep_for_retry(2) == 1.0
         assert p.sleep_for_retry(3) == 2.0
+
+    def test_matches_urllib3_backoff_schedule(self):
+        """Pin the schedule to urllib3, which this tool claims to reproduce."""
+        urllib3_retry = pytest.importorskip("urllib3.util.retry")
+        retry = urllib3_retry.Retry(total=3, backoff_factor=0.5)
+        p = RetryPolicy(max_retries=3, backoff_factor=0.5)
+        for retry_number in (1, 2, 3):
+            # urllib3 records the error first, then sleeps get_backoff_time()
+            retry = retry.increment(method="GET", url="/x", error=Exception("boom"))
+            assert p.sleep_for_retry(retry_number) == retry.get_backoff_time()
 
     def test_backoff_zero_factor(self):
         p = RetryPolicy(backoff_factor=0)
@@ -17,7 +27,7 @@ class TestRetryPolicy:
 
     def test_backoff_large_factor(self):
         p = RetryPolicy(backoff_factor=2.0)
-        assert p.sleep_for_retry(1) == 2.0
+        assert p.sleep_for_retry(1) == 0.0
         assert p.sleep_for_retry(2) == 4.0
         assert p.sleep_for_retry(3) == 8.0
 
@@ -35,15 +45,15 @@ class TestSimulateRetries:
         r = simulate_retries(p, failure_sequence=[True, False])
         assert r.succeeded
         assert r.total_attempts == 2
-        assert r.total_wait_seconds == pytest.approx(0.5)
+        assert r.total_wait_seconds == pytest.approx(0.0)
 
     def test_all_fail(self):
         p = RetryPolicy(max_retries=3, backoff_factor=0.5)
         r = simulate_retries(p, failure_sequence=[True, True, True, True, True])
         assert not r.succeeded
         assert r.total_attempts == 4  # 1 initial + 3 retries
-        # Backoff: 0.5 + 1.0 + 2.0 = 3.5
-        assert r.total_wait_seconds == pytest.approx(3.5)
+        # urllib3 backoff: 0.0 + 1.0 + 2.0 = 3.0
+        assert r.total_wait_seconds == pytest.approx(3.0)
 
     def test_success_first_try_no_backoff(self):
         p = RetryPolicy(max_retries=5, backoff_factor=1.0)
@@ -92,7 +102,7 @@ class TestAnalyzePolicy:
         p = RetryPolicy(max_retries=2, backoff_factor=0.5)
         stats = analyze_policy(p, failure_rate=1.0, samples=100, seed=42)
         assert stats["success_rate"] == 0.0
-        assert stats["total_backoff_if_all_fail"] == pytest.approx(0.5 + 1.0)
+        assert stats["total_backoff_if_all_fail"] == pytest.approx(0.0 + 1.0)
 
 
 class TestValidation:
@@ -119,7 +129,9 @@ class TestValidation:
 
     def test_step_cap_does_not_charge_unused_backoff(self):
         p = RetryPolicy(max_retries=5, backoff_factor=0.5)
-        r = simulate_retries(p, failure_sequence=[True] * 10, max_simulation_steps=2)
-        assert r.total_attempts == 2
+        r = simulate_retries(p, failure_sequence=[True] * 10, max_simulation_steps=3)
+        assert r.total_attempts == 3
         assert r.attempt_log[-1]["will_retry"] is False
-        assert r.total_wait_seconds == pytest.approx(0.5)
+        assert r.attempt_log[-1]["backoff_after"] == 0.0
+        # only the two retries that actually ran are charged: 0.0 + 1.0
+        assert r.total_wait_seconds == pytest.approx(1.0)

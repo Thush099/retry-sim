@@ -20,7 +20,14 @@ class RetryPolicy:
             raise ValueError(f"backoff_factor must be >= 0, got {self.backoff_factor}")
 
     def sleep_for_retry(self, retry_number: int) -> float:
-        """Return the backoff sleep time in seconds before retry `retry_number` (1-indexed)."""
+        """Return the backoff sleep time in seconds before retry `retry_number` (1-indexed).
+
+        Mirrors urllib3's ``Retry.get_backoff_time()``: nothing is slept before the
+        first retry (one error is not enough to back off), then the delay doubles
+        from ``backoff_factor * 2`` per further retry.
+        """
+        if retry_number <= 1:
+            return 0.0
         return self.backoff_factor * (2 ** (retry_number - 1))
 
 
