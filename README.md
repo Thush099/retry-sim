@@ -9,11 +9,13 @@ Tuning retry policies is guesswork: How long will clients wait during an outage?
 - **`simulate`** — runs one simulated request sequence and shows each attempt, backoff, and outcome
 - **`analyze`** — runs 1000+ simulations and reports success rate, average/p50/p95 wait times, and worst-case backoff
 
-Compatible with `requests`/`urllib3` retry semantics (`max_retries`, `backoff_factor`, exponential backoff):
+Compatible with `requests`/`urllib3` retry semantics (`max_retries`, `backoff_factor`,
+`backoff_max`, exponential backoff):
 
 like urllib3, nothing is slept before the first retry, then the delay is
 
-`backoff_factor * 2`, `* 4`, `* 8`, … for each further retry.
+`backoff_factor * 2`, `* 4`, `* 8`, … for each further retry. Delays are capped at
+`backoff_max` (120 seconds by default), matching urllib3's default.
 
 ## Install
 
@@ -36,9 +38,9 @@ pip install -e ".[dev]"
 ## Usage
 
 Invalid arguments (negative `--max-retries`, negative or non-finite
-`--backoff-factor`, `--failure-rate` outside 0–1, malformed `--failures`,
-`--samples` below 1) are rejected with a usage error and exit code 2 instead of
-crashing.
+`--backoff-factor` or `--backoff-max`, `--failure-rate` outside 0–1, malformed
+`--failures`, `--samples` below 1) are rejected with a usage error and exit code 2
+instead of crashing.
 
 ### Simulate an outage where every attempt fails
 
@@ -96,7 +98,7 @@ retry-sim analyze --max-retries 5 --backoff-factor 2.0 --json
 ```python
 from retry_sim import RetryPolicy, simulate_retries, analyze_policy
 
-policy = RetryPolicy(max_retries=3, backoff_factor=0.5)
+policy = RetryPolicy(max_retries=3, backoff_factor=0.5)  # backoff_max defaults to 120s
 
 # Single simulation
 result = simulate_retries(policy, failure_sequence=[True, True, False])

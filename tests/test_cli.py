@@ -33,6 +33,30 @@ def test_non_finite_backoff_factor_is_usage_error(capsys, factor):
     assert "backoff_factor" in capsys.readouterr().err
 
 
+def test_backoff_max_caps_retry_delay(capsys):
+    assert main(["simulate", "--failures", "1,1,1,1,1", "--max-retries", "4",
+                 "--backoff-factor", "1", "--backoff-max", "3"]) == 0
+    out = capsys.readouterr().out
+    assert "GAVE UP" in out
+    assert "retry in 3.0s" in out
+    assert "total backoff" in out
+
+
+def test_negative_backoff_max_is_usage_error(capsys):
+    with pytest.raises(SystemExit) as excinfo:
+        main(["simulate", "--backoff-max", "-1"])
+    assert excinfo.value.code == 2
+    assert "backoff_max" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("maximum", ["nan", "inf", "-inf"])
+def test_non_finite_backoff_max_is_usage_error(capsys, maximum):
+    with pytest.raises(SystemExit) as excinfo:
+        main(["simulate", f"--backoff-max={maximum}"])
+    assert excinfo.value.code == 2
+    assert "backoff_max" in capsys.readouterr().err
+
+
 def test_out_of_range_failure_rate_is_usage_error(capsys):
     with pytest.raises(SystemExit) as excinfo:
         main(["analyze", "--failure-rate", "1.5"])

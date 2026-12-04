@@ -6,6 +6,9 @@ import random
 from dataclasses import dataclass, field
 
 
+DEFAULT_BACKOFF_MAX = 120.0
+
+
 @dataclass
 class RetryPolicy:
     """Describes a retry configuration (compatible with urllib3/requests semantics)."""
@@ -13,6 +16,7 @@ class RetryPolicy:
     backoff_factor: float = 0.5
     status_forcelist: tuple = (429, 500, 502, 503, 504)
     raise_on_status: bool = True
+    backoff_max: float = DEFAULT_BACKOFF_MAX
 
     def __post_init__(self) -> None:
         if self.max_retries < 0:
@@ -21,17 +25,26 @@ class RetryPolicy:
             raise ValueError(f"backoff_factor must be >= 0, got {self.backoff_factor}")
         if not math.isfinite(self.backoff_factor):
             raise ValueError(f"backoff_factor must be finite, got {self.backoff_factor}")
+        if self.backoff_max < 0:
+            raise ValueError(f"backoff_max must be >= 0, got {self.backoff_max}")
+        if not math.isfinite(self.backoff_max):
+            raise ValueError(f"backoff_max must be finite, got {self.backoff_max}")
 
     def sleep_for_retry(self, retry_number: int) -> float:
         """Return the backoff sleep time in seconds before retry `retry_number` (1-indexed).
 
         Mirrors urllib3's ``Retry.get_backoff_time()``: nothing is slept before the
         first retry (one error is not enough to back off), then the delay doubles
-        from ``backoff_factor * 2`` per further retry.
+        from ``backoff_factor * 2`` per further retry, capped at ``backoff_max``
+        (120 seconds by default, like urllib3).
         """
         if retry_number <= 1:
             return 0.0
-        return self.backoff_factor * (2 ** (retry_number - 1))
+        try:
+            backoff = math.ldexp(self.backoff_factor, retry_number - 1)
+        except OverflowError:
+            backoff = math.inf if self.backoff_factor > 0 else 0.0
+        return min(self.backoff_max, backoff)
 
 
 @dataclass

@@ -4,7 +4,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from .simulator import RetryPolicy, simulate_retries
+from .simulator import DEFAULT_BACKOFF_MAX, RetryPolicy, simulate_retries
 from .analyzer import analyze_policy
 
 
@@ -29,6 +29,7 @@ def main(argv: list[str] | None = None) -> int:
     sim = sub.add_parser("simulate", help="Run a single simulation")
     sim.add_argument("--max-retries", type=int, default=3)
     sim.add_argument("--backoff-factor", type=float, default=0.5)
+    sim.add_argument("--backoff-max", type=float, default=DEFAULT_BACKOFF_MAX)
     sim.add_argument("--failure-rate", type=float, default=0.5)
     sim.add_argument("--seed", type=int, default=None)
     sim.add_argument("--failures", type=str, default=None,
@@ -39,6 +40,7 @@ def main(argv: list[str] | None = None) -> int:
     ana = sub.add_parser("analyze", help="Run many simulations and show statistics")
     ana.add_argument("--max-retries", type=int, default=3)
     ana.add_argument("--backoff-factor", type=float, default=0.5)
+    ana.add_argument("--backoff-max", type=float, default=DEFAULT_BACKOFF_MAX)
     ana.add_argument("--failure-rate", type=float, default=0.5)
     ana.add_argument("--samples", type=int, default=1000)
     ana.add_argument("--seed", type=int, default=42)
@@ -59,6 +61,7 @@ def main(argv: list[str] | None = None) -> int:
         policy = RetryPolicy(
             max_retries=args.max_retries,
             backoff_factor=args.backoff_factor,
+            backoff_max=args.backoff_max,
         )
     except ValueError as exc:
         parser.error(str(exc))

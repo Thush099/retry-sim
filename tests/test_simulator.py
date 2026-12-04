@@ -31,6 +31,27 @@ class TestRetryPolicy:
         assert p.sleep_for_retry(2) == 4.0
         assert p.sleep_for_retry(3) == 8.0
 
+    def test_backoff_capped_at_urllib3_default(self):
+        p = RetryPolicy(backoff_factor=1.0)
+        assert p.sleep_for_retry(7) == 64.0
+        assert p.sleep_for_retry(8) == 120.0
+        assert p.sleep_for_retry(100) == 120.0
+
+    def test_custom_backoff_max(self):
+        p = RetryPolicy(backoff_factor=1.0, backoff_max=5.0)
+        assert p.sleep_for_retry(2) == 2.0
+        assert p.sleep_for_retry(3) == 4.0
+        assert p.sleep_for_retry(4) == 5.0
+
+    def test_zero_backoff_max(self):
+        p = RetryPolicy(backoff_factor=1.0, backoff_max=0.0)
+        assert p.sleep_for_retry(2) == 0.0
+
+    def test_existing_positional_arguments_still_work(self):
+        p = RetryPolicy(3, 0.5, (500,), True)
+        assert p.status_forcelist == (500,)
+        assert p.backoff_max == 120.0
+
 
 class TestSimulateRetries:
     def test_immediate_success(self):
@@ -54,6 +75,12 @@ class TestSimulateRetries:
         assert r.total_attempts == 4  # 1 initial + 3 retries
         # urllib3 backoff: 0.0 + 1.0 + 2.0 = 3.0
         assert r.total_wait_seconds == pytest.approx(3.0)
+
+    def test_high_retry_backoff_uses_default_cap(self):
+        p = RetryPolicy(max_retries=8, backoff_factor=1.0)
+        r = simulate_retries(p, failure_sequence=[True])
+        # 0 + 2 + 4 + 8 + 16 + 32 + 64 + 120 (capped)
+        assert r.total_wait_seconds == pytest.approx(246.0)
 
     def test_success_first_try_no_backoff(self):
         p = RetryPolicy(max_retries=5, backoff_factor=1.0)
@@ -118,6 +145,15 @@ class TestValidation:
     def test_non_finite_backoff_factor_rejected(self, factor):
         with pytest.raises(ValueError, match="backoff_factor"):
             RetryPolicy(backoff_factor=factor)
+
+    def test_negative_backoff_max_rejected(self):
+        with pytest.raises(ValueError, match="backoff_max"):
+            RetryPolicy(backoff_max=-0.1)
+
+    @pytest.mark.parametrize("maximum", [float("nan"), float("inf"), float("-inf")])
+    def test_non_finite_backoff_max_rejected(self, maximum):
+        with pytest.raises(ValueError, match="backoff_max"):
+            RetryPolicy(backoff_max=maximum)
 
     def test_empty_failure_sequence_rejected(self):
         with pytest.raises(ValueError, match="failure_sequence"):
