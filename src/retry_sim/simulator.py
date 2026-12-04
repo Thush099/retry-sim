@@ -1,6 +1,7 @@
 """Core retry simulation logic."""
 from __future__ import annotations
 
+import math
 import random
 from dataclasses import dataclass, field
 
@@ -18,6 +19,8 @@ class RetryPolicy:
             raise ValueError(f"max_retries must be >= 0, got {self.max_retries}")
         if self.backoff_factor < 0:
             raise ValueError(f"backoff_factor must be >= 0, got {self.backoff_factor}")
+        if not math.isfinite(self.backoff_factor):
+            raise ValueError(f"backoff_factor must be finite, got {self.backoff_factor}")
 
     def sleep_for_retry(self, retry_number: int) -> float:
         """Return the backoff sleep time in seconds before retry `retry_number` (1-indexed).

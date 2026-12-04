@@ -35,9 +35,10 @@ pip install -e ".[dev]"
 
 ## Usage
 
-Invalid arguments (negative `--max-retries`, `--failure-rate` outside 0–1, malformed
-`--failures`, `--samples` below 1) are rejected with a usage error and exit code 2
-instead of crashing.
+Invalid arguments (negative `--max-retries`, negative or non-finite
+`--backoff-factor`, `--failure-rate` outside 0–1, malformed `--failures`,
+`--samples` below 1) are rejected with a usage error and exit code 2 instead of
+crashing.
 
 ### Simulate an outage where every attempt fails
 

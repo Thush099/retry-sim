@@ -114,6 +114,11 @@ class TestValidation:
         with pytest.raises(ValueError, match="backoff_factor"):
             RetryPolicy(backoff_factor=-0.1)
 
+    @pytest.mark.parametrize("factor", [float("nan"), float("inf"), float("-inf")])
+    def test_non_finite_backoff_factor_rejected(self, factor):
+        with pytest.raises(ValueError, match="backoff_factor"):
+            RetryPolicy(backoff_factor=factor)
+
     def test_empty_failure_sequence_rejected(self):
         with pytest.raises(ValueError, match="failure_sequence"):
             simulate_retries(RetryPolicy(), failure_sequence=[])
