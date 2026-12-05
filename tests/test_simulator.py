@@ -125,6 +125,13 @@ class TestAnalyzePolicy:
         assert stats["success_rate"] == 1.0
         assert stats["avg_wait_seconds"] == 0
 
+    def test_median_and_p95_use_interpolated_order_statistics(self):
+        # Seeds 3 and 4 produce waits [0.0, 1.0] for this policy.
+        p = RetryPolicy(max_retries=2, backoff_factor=0.5)
+        stats = analyze_policy(p, failure_rate=0.5, samples=2, seed=3)
+        assert stats["p50_wait_seconds"] == pytest.approx(0.5)
+        assert stats["p95_wait_seconds"] == pytest.approx(0.95)
+
     def test_analyze_full_failure_rate(self):
         p = RetryPolicy(max_retries=2, backoff_factor=0.5)
         stats = analyze_policy(p, failure_rate=1.0, samples=100, seed=42)

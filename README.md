@@ -9,6 +9,8 @@ Tuning retry policies is guesswork: How long will clients wait during an outage?
 - **`simulate`** — runs one simulated request sequence and shows each attempt, backoff, and outcome
 - **`analyze`** — runs 1000+ simulations and reports success rate, average/p50/p95 wait times, and worst-case backoff
 
+Median and 95th-percentile waits are linearly interpolated between sorted sample values.
+
 Compatible with `requests`/`urllib3` retry semantics (`max_retries`, `backoff_factor`,
 `backoff_max`, exponential backoff):
 
