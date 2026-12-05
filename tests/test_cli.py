@@ -18,6 +18,13 @@ def test_malformed_failure_pattern_is_usage_error(capsys):
     assert "--failures expects" in capsys.readouterr().err
 
 
+def test_simulate_covers_full_retry_policy(capsys):
+    assert main(["simulate", "--max-retries", "100", "--backoff-factor", "0",
+                 "--failures", "1"]) == 0
+    out = capsys.readouterr().out
+    assert "101 attempt(s), 100 retr(y/ies)" in out
+
+
 def test_negative_max_retries_is_usage_error(capsys):
     with pytest.raises(SystemExit) as excinfo:
         main(["simulate", "--max-retries", "-1"])

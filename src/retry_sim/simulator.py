@@ -74,7 +74,7 @@ def simulate_retries(
     failure_sequence: list[bool] | None = None,
     seed: int | None = None,
     failure_rate: float = 0.5,
-    max_simulation_steps: int = 100,
+    max_simulation_steps: int | None = None,
 ) -> SimulationResult:
     """
     Simulate retry behavior.
@@ -85,7 +85,8 @@ def simulate_retries(
             than needed, the last value repeats. If None, uses `failure_rate` with `seed`.
         seed: Random seed for reproducible simulations.
         failure_rate: Probability of failure per attempt (when failure_sequence is None).
-        max_simulation_steps: Safety cap on total attempts.
+        max_simulation_steps: Optional safety cap on total attempts. Defaults to
+            `max_retries + 1`, so the whole policy is simulated.
 
     Returns:
         SimulationResult with attempt log and timing.
@@ -98,7 +99,9 @@ def simulate_retries(
         raise ValueError("failure_sequence must contain at least one value")
     if not 0.0 <= failure_rate <= 1.0:
         raise ValueError(f"failure_rate must be between 0 and 1, got {failure_rate}")
-    if max_simulation_steps < 1:
+    if max_simulation_steps is None:
+        max_simulation_steps = policy.max_retries + 1
+    elif max_simulation_steps < 1:
         raise ValueError(f"max_simulation_steps must be >= 1, got {max_simulation_steps}")
 
     rng = random.Random(seed)

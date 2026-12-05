@@ -19,6 +19,9 @@ like urllib3, nothing is slept before the first retry, then the delay is
 `backoff_factor * 2`, `* 4`, `* 8`, … for each further retry. Delays are capped at
 `backoff_max` (120 seconds by default), matching urllib3's default.
 
+Simulations cover the complete retry policy. If you need a bound on a very large
+policy, pass `max_simulation_steps` to `simulate_retries`.
+
 ## Install
 
 `retry-sim` is not published on PyPI yet, so `pip install retry-sim` will not work.

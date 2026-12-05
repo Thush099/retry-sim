@@ -88,6 +88,15 @@ class TestSimulateRetries:
         assert r.succeeded
         assert r.total_wait_seconds == 0
 
+    def test_default_simulation_covers_full_policy(self):
+        # The old default safety cap stopped at 100 attempts, silently dropping
+        # the final retry of a 100-retry policy.
+        p = RetryPolicy(max_retries=100, backoff_factor=0)
+        r = simulate_retries(p, failure_sequence=[True])
+        assert r.total_attempts == 101
+        assert r.retries_used == 100
+        assert r.total_wait_seconds == 0
+
     def test_zero_max_retries(self):
         p = RetryPolicy(max_retries=0)
         r = simulate_retries(p, failure_sequence=[True])
@@ -131,6 +140,11 @@ class TestAnalyzePolicy:
         stats = analyze_policy(p, failure_rate=0.5, samples=2, seed=3)
         assert stats["p50_wait_seconds"] == pytest.approx(0.5)
         assert stats["p95_wait_seconds"] == pytest.approx(0.95)
+
+    def test_analyze_covers_policies_longer_than_old_simulation_cap(self):
+        p = RetryPolicy(max_retries=100, backoff_factor=0)
+        stats = analyze_policy(p, failure_rate=1.0, samples=1)
+        assert stats["avg_attempts"] == 101
 
     def test_analyze_full_failure_rate(self):
         p = RetryPolicy(max_retries=2, backoff_factor=0.5)
