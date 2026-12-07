@@ -7,7 +7,7 @@ Tuning retry policies is guesswork: How long will clients wait during an outage?
 ## What it does
 
 - **`simulate`** — runs one simulated request sequence and shows each attempt, backoff, and outcome
-- **`analyze`** — runs 1000+ simulations and reports success rate, average/p50/p95 wait times, and worst-case backoff
+- **`analyze`** — runs 1000+ simulations and reports success rate, average/p50/p95 wait times, and worst-case total backoff
 
 Median and 95th-percentile waits are linearly interpolated between sorted sample values.
 
@@ -114,6 +114,9 @@ stats = analyze_policy(policy, failure_rate=0.3, samples=1000)
 print(f"Success rate: {stats['success_rate']:.1%}")
 print(f"P95 wait: {stats['p95_wait_seconds']:.1f}s")
 ```
+
+`worst_case_wait` is the total backoff if every attempt fails;
+`total_backoff_if_all_fail` is kept as an equivalent alias.
 
 ## Why this matters
 

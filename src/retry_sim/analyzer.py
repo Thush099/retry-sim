@@ -43,6 +43,9 @@ def analyze_policy(policy: RetryPolicy, failure_rate: float = 0.5, samples: int 
             successes += 1
 
     total_waits.sort()
+    total_backoff_if_all_fail = sum(
+        policy.sleep_for_retry(i) for i in range(1, policy.max_retries + 1)
+    )
     return {
         "samples": samples,
         "failure_rate": failure_rate,
@@ -52,6 +55,6 @@ def analyze_policy(policy: RetryPolicy, failure_rate: float = 0.5, samples: int 
         "p50_wait_seconds": _percentile(total_waits, 0.50),
         "p95_wait_seconds": _percentile(total_waits, 0.95),
         "max_wait_seconds": total_waits[-1],
-        "worst_case_wait": policy.sleep_for_retry(policy.max_retries) if policy.max_retries > 0 else 0,
-        "total_backoff_if_all_fail": sum(policy.sleep_for_retry(i) for i in range(1, policy.max_retries + 1)),
+        "worst_case_wait": total_backoff_if_all_fail,
+        "total_backoff_if_all_fail": total_backoff_if_all_fail,
     }

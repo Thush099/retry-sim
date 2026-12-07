@@ -151,6 +151,8 @@ class TestAnalyzePolicy:
         stats = analyze_policy(p, failure_rate=1.0, samples=100, seed=42)
         assert stats["success_rate"] == 0.0
         assert stats["total_backoff_if_all_fail"] == pytest.approx(0.0 + 1.0)
+        assert stats["worst_case_wait"] == pytest.approx(1.0)
+        assert stats["worst_case_wait"] == pytest.approx(stats["max_wait_seconds"])
 
 
 class TestValidation:
