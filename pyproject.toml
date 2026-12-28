@@ -1,6 +1,6 @@
 [project]
 name = "retry-sim"
-version = "0.1.1"
+version = "0.2.0"
 description = "Simulate HTTP retry/backoff policies — see exactly how they behave under failure before you ship them."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -28,4 +28,25 @@ where = ["src"]
 [project.optional-dependencies]
 # urllib3 is the reference implementation the backoff schedule is pinned
 # against in tests/test_simulator.py; it is not a runtime dependency.
-dev = ["pytest>=7.0", "urllib3>=2.0"]
+dev = ["pytest>=8.0.0", "pytest-cov>=5.0", "ruff>=0.8.0", "mypy>=1.13.0", "bandit>=1.7.10", "urllib3>=2.0"]
+
+
+[tool.ruff]
+target-version = "py310"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["E501"]
+
+[tool.mypy]
+python_version = "3.10"
+ignore_missing_imports = true
+check_untyped_defs = true
+
+[tool.coverage.run]
+source = ["retry_sim"]
+
+[tool.coverage.report]
+fail_under = 80
+show_missing = true

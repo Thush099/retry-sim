@@ -1,10 +1,10 @@
 """Core retry simulation logic."""
+
 from __future__ import annotations
 
 import math
 import random
 from dataclasses import dataclass, field
-
 
 DEFAULT_BACKOFF_MAX = 120.0
 
@@ -12,6 +12,7 @@ DEFAULT_BACKOFF_MAX = 120.0
 @dataclass
 class RetryPolicy:
     """Describes a retry configuration (compatible with urllib3/requests semantics)."""
+
     max_retries: int = 3
     backoff_factor: float = 0.5
     status_forcelist: tuple = (429, 500, 502, 503, 504)
@@ -122,24 +123,28 @@ def simulate_retries(
 
         if not failed:
             succeeded = True
-            attempts.append({
-                "attempt": attempt_num,
-                "failed": False,
-                "backoff_before": total_wait,
-            })
+            attempts.append(
+                {
+                    "attempt": attempt_num,
+                    "failed": False,
+                    "backoff_before": total_wait,
+                }
+            )
             break
 
         # Failed — decide whether to retry. A retry only happens if the policy
         # allows it AND the safety cap leaves room for another attempt.
         will_retry = attempt_num <= policy.max_retries and attempt_num < max_simulation_steps
         backoff = policy.sleep_for_retry(attempt_num) if will_retry else 0.0
-        attempts.append({
-            "attempt": attempt_num,
-            "failed": True,
-            "will_retry": will_retry,
-            "backoff_after": backoff,
-            "cumulative_wait": total_wait + backoff,
-        })
+        attempts.append(
+            {
+                "attempt": attempt_num,
+                "failed": True,
+                "will_retry": will_retry,
+                "backoff_after": backoff,
+                "cumulative_wait": total_wait + backoff,
+            }
+        )
         if will_retry:
             total_wait += backoff
         else:

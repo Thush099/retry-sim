@@ -1,4 +1,5 @@
 """Policy analysis: expected wait times and worst-case scenarios."""
+
 from __future__ import annotations
 
 import math
@@ -17,7 +18,9 @@ def _percentile(sorted_values: list[float], fraction: float) -> float:
     return sorted_values[lower] + (sorted_values[upper] - sorted_values[lower]) * weight
 
 
-def analyze_policy(policy: RetryPolicy, failure_rate: float = 0.5, samples: int = 1000, seed: int = 42) -> dict:
+def analyze_policy(
+    policy: RetryPolicy, failure_rate: float = 0.5, samples: int = 1000, seed: int = 42
+) -> dict:
     """Run many simulations and return aggregate statistics.
 
     The median and 95th percentile waits use linear interpolation between

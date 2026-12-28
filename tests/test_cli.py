@@ -1,4 +1,5 @@
 """Tests for the retry-sim command line interface."""
+
 import pytest
 
 from retry_sim.cli import main
@@ -19,8 +20,9 @@ def test_malformed_failure_pattern_is_usage_error(capsys):
 
 
 def test_simulate_covers_full_retry_policy(capsys):
-    assert main(["simulate", "--max-retries", "100", "--backoff-factor", "0",
-                 "--failures", "1"]) == 0
+    assert (
+        main(["simulate", "--max-retries", "100", "--backoff-factor", "0", "--failures", "1"]) == 0
+    )
     out = capsys.readouterr().out
     assert "101 attempt(s), 100 retr(y/ies)" in out
 
@@ -41,8 +43,22 @@ def test_non_finite_backoff_factor_is_usage_error(capsys, factor):
 
 
 def test_backoff_max_caps_retry_delay(capsys):
-    assert main(["simulate", "--failures", "1,1,1,1,1", "--max-retries", "4",
-                 "--backoff-factor", "1", "--backoff-max", "3"]) == 0
+    assert (
+        main(
+            [
+                "simulate",
+                "--failures",
+                "1,1,1,1,1",
+                "--max-retries",
+                "4",
+                "--backoff-factor",
+                "1",
+                "--backoff-max",
+                "3",
+            ]
+        )
+        == 0
+    )
     out = capsys.readouterr().out
     assert "GAVE UP" in out
     assert "retry in 3.0s" in out

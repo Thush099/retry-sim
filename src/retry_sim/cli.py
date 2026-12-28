@@ -1,11 +1,13 @@
 """CLI for retry-sim."""
+
 from __future__ import annotations
 
 import argparse
 import json
-import sys
-from .simulator import DEFAULT_BACKOFF_MAX, RetryPolicy, simulate_retries
+import logging
+
 from .analyzer import analyze_policy
+from .simulator import DEFAULT_BACKOFF_MAX, RetryPolicy, simulate_retries
 
 
 def _parse_failure_sequence(raw: str) -> list[bool]:
@@ -16,6 +18,9 @@ def _parse_failure_sequence(raw: str) -> list[bool]:
             f"--failures expects comma-separated 0/1 values, e.g. '1,1,0' (got {raw!r})"
         )
     return [token == "1" for token in tokens]
+
+
+logger = logging.getLogger("retry_sim")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -32,8 +37,12 @@ def main(argv: list[str] | None = None) -> int:
     sim.add_argument("--backoff-max", type=float, default=DEFAULT_BACKOFF_MAX)
     sim.add_argument("--failure-rate", type=float, default=0.5)
     sim.add_argument("--seed", type=int, default=None)
-    sim.add_argument("--failures", type=str, default=None,
-                     help="Explicit failure pattern, e.g. '1,1,0' (1=fail, 0=succeed)")
+    sim.add_argument(
+        "--failures",
+        type=str,
+        default=None,
+        help="Explicit failure pattern, e.g. '1,1,0' (1=fail, 0=succeed)",
+    )
     sim.add_argument("--json", action="store_true", dest="json_out")
 
     # analyze command
@@ -82,32 +91,45 @@ def main(argv: list[str] | None = None) -> int:
         )
 
         if args.json_out:
-            print(json.dumps({
-                "summary": result.summary(),
-                "total_attempts": result.total_attempts,
-                "retries_used": result.retries_used,
-                "total_wait_seconds": result.total_wait_seconds,
-                "succeeded": result.succeeded,
-                "attempt_log": result.attempt_log,
-            }, indent=2))
+            print(
+                json.dumps(
+                    {
+                        "summary": result.summary(),
+                        "total_attempts": result.total_attempts,
+                        "retries_used": result.retries_used,
+                        "total_wait_seconds": result.total_wait_seconds,
+                        "succeeded": result.succeeded,
+                        "attempt_log": result.attempt_log,
+                    },
+                    indent=2,
+                )
+            )
         else:
             print(result.summary())
             for entry in result.attempt_log:
                 if entry["failed"]:
                     if entry.get("will_retry"):
-                        print(f"  Attempt {entry['attempt']}: FAILED → retry in {entry['backoff_after']:.1f}s")
+                        print(
+                            f"  Attempt {entry['attempt']}: FAILED → retry in {entry['backoff_after']:.1f}s"
+                        )
                     else:
                         print(f"  Attempt {entry['attempt']}: FAILED → giving up")
                 else:
                     print(f"  Attempt {entry['attempt']}: OK")
 
     elif args.command == "analyze":
-        stats = analyze_policy(policy, failure_rate=args.failure_rate, samples=args.samples, seed=args.seed)
+        stats = analyze_policy(
+            policy, failure_rate=args.failure_rate, samples=args.samples, seed=args.seed
+        )
         if args.json_out:
             print(json.dumps(stats, indent=2))
         else:
-            print(f"Policy: max_retries={policy.max_retries}, backoff_factor={policy.backoff_factor}")
-            print(f"Simulated {stats['samples']} requests (failure_rate={stats['failure_rate']:.0%})")
+            print(
+                f"Policy: max_retries={policy.max_retries}, backoff_factor={policy.backoff_factor}"
+            )
+            print(
+                f"Simulated {stats['samples']} requests (failure_rate={stats['failure_rate']:.0%})"
+            )
             print(f"  Success rate:    {stats['success_rate']:.1%}")
             print(f"  Avg attempts:    {stats['avg_attempts']:.1f}")
             print(f"  Avg wait:        {stats['avg_wait_seconds']:.2f}s")

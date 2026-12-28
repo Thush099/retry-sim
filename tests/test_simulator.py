@@ -1,6 +1,8 @@
 """Tests for retry-sim simulator."""
+
 import pytest
-from retry_sim import RetryPolicy, simulate_retries, analyze_policy
+
+from retry_sim import RetryPolicy, analyze_policy, simulate_retries
 
 
 class TestRetryPolicy:
@@ -114,9 +116,9 @@ class TestSimulateRetries:
         p = RetryPolicy(max_retries=2, backoff_factor=0.5)
         r = simulate_retries(p, failure_sequence=[True, True, False])
         assert len(r.attempt_log) == 3
-        assert r.attempt_log[0]["failed"] == True
-        assert r.attempt_log[0]["will_retry"] == True
-        assert r.attempt_log[2]["failed"] == False
+        assert r.attempt_log[0]["failed"]
+        assert r.attempt_log[0]["will_retry"]
+        assert not r.attempt_log[2]["failed"]
 
 
 class TestAnalyzePolicy:
