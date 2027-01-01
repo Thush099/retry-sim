@@ -7,7 +7,7 @@ import json
 import logging
 
 from .analyzer import analyze_policy
-from .simulator import DEFAULT_BACKOFF_MAX, RetryPolicy, simulate_retries
+from .simulator import DEFAULT_BACKOFF_MAX, RetryPolicy, format_seconds, simulate_retries
 
 
 def _parse_failure_sequence(raw: str) -> list[bool]:
@@ -110,7 +110,7 @@ def main(argv: list[str] | None = None) -> int:
                 if entry["failed"]:
                     if entry.get("will_retry"):
                         print(
-                            f"  Attempt {entry['attempt']}: FAILED → retry in {entry['backoff_after']:.1f}s"
+                            f"  Attempt {entry['attempt']}: FAILED → retry in {format_seconds(entry['backoff_after'])}"
                         )
                     else:
                         print(f"  Attempt {entry['attempt']}: FAILED → giving up")
@@ -125,7 +125,8 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps(stats, indent=2))
         else:
             print(
-                f"Policy: max_retries={policy.max_retries}, backoff_factor={policy.backoff_factor}"
+                f"Policy: max_retries={policy.max_retries}, "
+                f"backoff_factor={policy.backoff_factor}, backoff_max={policy.backoff_max}"
             )
             print(
                 f"Simulated {stats['samples']} requests (failure_rate={stats['failure_rate']:.0%})"

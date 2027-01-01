@@ -92,3 +92,16 @@ def test_zero_samples_is_usage_error(capsys):
         main(["analyze", "--samples", "0"])
     assert excinfo.value.code == 2
     assert "--samples" in capsys.readouterr().err
+
+
+def test_small_delays_are_not_rounded_to_zero(capsys):
+    main(["simulate", "--max-retries", "3", "--backoff-factor", "0.02", "--failures", "1"])
+    out = capsys.readouterr().out
+    assert "0.12s total backoff" in out
+    assert "Attempt 1: FAILED → retry in 0.0s" in out
+    assert "Attempt 2: FAILED → retry in 0.04s" in out
+
+
+def test_analyze_reports_the_cap_it_used(capsys):
+    main(["analyze", "--backoff-max", "10"])
+    assert "backoff_max=10.0" in capsys.readouterr().out
