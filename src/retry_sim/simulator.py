@@ -9,6 +9,15 @@ from dataclasses import dataclass, field
 DEFAULT_BACKOFF_MAX = 120.0
 
 
+def format_seconds(seconds: float) -> str:
+    """Format to millisecond precision, keeping one decimal for round values.
+
+    Small backoff factors give delays like 0.04s, which one decimal would show as 0.0s.
+    """
+    whole, fraction = f"{seconds:.3f}".split(".")
+    return f"{whole}.{fraction.rstrip('0') or '0'}s"
+
+
 @dataclass
 class RetryPolicy:
     """Describes a retry configuration (compatible with urllib3/requests semantics)."""
@@ -66,7 +75,7 @@ class SimulationResult:
         return (
             f"{status} — {self.total_attempts} attempt(s), "
             f"{self.retries_used} retr(y/ies), "
-            f"{self.total_wait_seconds:.1f}s total backoff"
+            f"{format_seconds(self.total_wait_seconds)} total backoff"
         )
 
 
